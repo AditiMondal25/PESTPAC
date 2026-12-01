@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>PestPac Trainee Simulator | WorkWave Environment</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- TOP LAB MISSION CONTROL -->
+  <div class="lab-banner">
+    <div class="lab-banner-info">
+      <span class="lab-badge" id="currentLabBadge">LAB-01</span>
+      <div>
+        <strong id="currentLabTitle">Lockbox Checks: Multi-Invoice & Overpayment Allocation</strong>
+        <span style="opacity:0.8; font-size:11px; margin-left: 8px;" id="currentLabSource">(Fathom Video 05-Nov & 06-Nov)</span>
+      </div>
+    </div>
+    <div class="lab-banner-actions">
+      <select id="labSelect" style="padding: 4px 8px; border-radius: 4px; font-size: 12px; background: white; color: #333; font-weight: 600;">
+        <option value="LAB-01">Lab 1: Lockbox Multi-Invoice & Overpayment</option>
+        <option value="LAB-02">Lab 2: ACH & Avid Virtual Credit Card</option>
+        <option value="LAB-03">Lab 3: Daily Closing & Auto-Pay Billing</option>
+        <option value="LAB-04">Lab 4: Card Decline & Field HH Alert</option>
+        <option value="LAB-05">Lab 5: Misapplied Payment Unapply/Reapply</option>
+      </select>
+      <button class="btn-remit" onclick="openRemittanceModal()">📄 View Remittance Slip</button>
+      <button class="btn-secondary" onclick="openInstructionsModal()">📋 Lab Guide</button>
+      <button class="btn-lab" onclick="submitToReaGrader()">🚀 Submit to REA Grader</button>
+      <button class="btn-reset" onclick="resetCurrentLab()">↺ Reset Lab</button>
+      <a href="trainer.html" target="_blank" style="color: #fef08a; text-decoration: none; font-weight: 600; padding: 6px 10px; background: rgba(0,0,0,0.25); border-radius: 4px;">📊 Trainer Dashboard ↗</a>
+    </div>
+  </div>
+
+  <!-- PESTPAC BRAND HEADER -->
+  <header class="pp-header">
+    <div class="pp-logo">
+      WorkWave <span>PestPac</span> <small style="font-size:10px; opacity:0.7; background:#1e293b; padding:2px 6px; border-radius:3px;">SIMULATION</small>
+    </div>
+
+    <!-- PESTPAC DROPDOWN NAV -->
+    <nav class="pp-nav-links">
+      <div class="pp-nav-item active" onclick="switchView('dashboard')">Home</div>
+      <div class="pp-nav-item">
+        Menu ▾
+        <div class="pp-dropdown">
+          <div class="pp-dropdown-item" onclick="switchView('batch-entry')">Billing ➔ Enter Payments</div>
+          <div class="pp-dropdown-item" onclick="switchView('batches')">Billing ➔ Batches & Release</div>
+          <div class="pp-dropdown-item" onclick="switchView('billing-autopay')">Billing ➔ Release Credit Card Billing</div>
+          <div class="pp-dropdown-item" onclick="switchView('tools')">Tools ➔ Data Update Tools (Auto Apply Credits)</div>
+          <div class="pp-dropdown-item" onclick="switchView('declines-report')">Reports ➔ CC/ACH Transaction Not Approved</div>
+        </div>
+      </div>
+      <div class="pp-nav-item" onclick="switchView('batches')">Batches (<span id="batchCountBadge">0</span>)</div>
+    </nav>
+
+    <!-- QUICK SEARCH BAR -->
+    <div class="pp-quick-search">
+      <select id="searchType">
+        <option value="all">All Fields</option>
+        <option value="account">Account #</option>
+        <option value="name">Customer Name</option>
+        <option value="address">Street Address</option>
+        <option value="invoice">Invoice #</option>
+      </select>
+      <input type="text" id="quickSearchInput" placeholder="Search PestPac database..." onkeypress="if(event.key==='Enter') executeSearch()">
+      <button onclick="executeSearch()">Search</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE CONTAINER -->
+  <div class="app-container">
+    <main class="main-workspace">
+
+      <!-- VIEW 1: DASHBOARD / LANDING -->
+      <section id="view-dashboard">
+        <div class="section-title">
+          <span>Client: Suburban Pest Control — Accounts Receivable Desk</span>
+          <span style="font-size:12px; color:#64748b;" id="systemDates">Yesterday: Loading... | Today: Loading...</span>
+        </div>
+
+        <!-- CALENDAR LEGEND AS TAUGHT IN FATHOM -->
+        <div class="calendar-legend">
+          <span style="font-weight:700; margin-right:4px;">PestPac Color Codes:</span>
+          <div class="leg-item"><div class="leg-color leg-pink"></div> Pink: Tech Service Performed</div>
+          <div class="leg-item"><div class="leg-color leg-yellow"></div> Yellow: Communication Notes</div>
+          <div class="leg-item"><div class="leg-color leg-green"></div> Green: Payment Received</div>
+          <div class="leg-item"><div class="leg-color leg-blue"></div> Blue: Invoice Generated</div>
+        </div>
+
+        <div style="display:flex; gap:16px; margin-bottom:16px;">
+          <div style="flex:1; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:12px;">
+            <h4 style="color:var(--pp-blue-dark); margin-bottom:8px;">Daily Bank Feeds (Must Reconcile to $0.00)</h4>
+            <div id="bankFeedContainer">Loading bank feeds...</div>
+          </div>
+          <div style="flex:1; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:12px;">
+            <h4 style="color:var(--pp-blue-dark); margin-bottom:8px;">Pending Remittance Documents</h4>
+            <div id="remittanceListContainer">Loading remittances...</div>
+          </div>
+        </div>
+
+        <h4 style="color:var(--pp-blue-dark); margin-bottom:8px;">Recent Accounts (Click to inspect account ledger & invoices)</h4>
+        <table class="pp-table" id="accountsTable">
+          <thead>
+            <tr>
+              <th>Account #</th>
+              <th>Customer Name</th>
+              <th>Type</th>
+              <th>Address</th>
+              <th>Balance</th>
+              <th>Open Credits</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="accountsTableBody"></tbody>
+        </table>
+      </section>
+
+      <!-- VIEW 2: ACCOUNT PROFILE & LEDGER -->
+      <section id="view-account" style="display:none;">
+        <div class="section-title">
+          <div>
+            <button class="btn-secondary" onclick="switchView('dashboard')" style="margin-right:8px;">← Back to Accounts</button>
+            <span id="accountHeaderTitle">Account #100200700: Wesley Realty</span>
+          </div>
+          <div>
+            <button class="btn-secondary" onclick="openPaymentForCurrentAccount()">+ Enter Payment for Account</button>
+            <button class="btn-danger" id="btnAdminHoldToggle" onclick="toggleAdminHold()">Toggle Administrative Hold</button>
+          </div>
+        </div>
+
+        <!-- RED OFFICE POPUP ALERT CONTAINER IF PRESENT -->
+        <div id="accountAlertContainer"></div>
+
+        <div style="display:grid; grid-template-columns: 2fr 1fr; gap:16px; margin-bottom:16px;">
+          <!-- ACCOUNT DETAILS CARD -->
+          <div style="background:#f8fafc; padding:12px; border:1px solid #e2e8f0; border-radius:4px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+              <div>
+                <strong id="accName">Wesley Realty</strong><br>
+                <span id="accAddress" style="color:#64748b;">28 East 81st Street</span><br>
+                <span id="accContact" style="font-size:11px;">Phone: (212) 555-0192 | Email: ap@wesleyrealty.com</span>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:11px; color:#64748b;">Current Balance:</div>
+                <div style="font-size:18px; font-weight:800; color:#b91c1c;" id="accBalance">$0.00</div>
+                <div style="font-size:11px; color:#15803d; font-weight:600;" id="accCredits">Open Credits: $0.00</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- QUICK ADD NOTE / ALERT / TASK -->
+          <div style="background:#f8fafc; padding:12px; border:1px solid #e2e8f0; border-radius:4px;">
+            <strong style="color:var(--pp-blue-dark); font-size:12px;">Add Note / Alert / Task</strong>
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <select id="quickRecordType" style="padding:4px; font-size:11px;">
+                <option value="NOTE">Communication Note (Yellow)</option>
+                <option value="OFFICE_ALERT">Office Alert (Red Modal)</option>
+                <option value="HH_ALERT">Handheld Alert (Field Tech HH Alert)</option>
+                <option value="COLLECTION_TASK">Collection Task</option>
+              </select>
+              <input type="text" id="quickRecordText" placeholder="Note text or instructions..." style="flex:1; padding:4px; font-size:11px;">
+              <button class="btn-primary" style="padding:4px 8px; font-size:11px;" onclick="addAccountRecord()">Save</button>
+            </div>
+          </div>
+        </div>
+
+        <h4 style="color:var(--pp-blue-dark); margin-bottom:8px;">Invoices & Account Transactions</h4>
+        <table class="pp-table">
+          <thead>
+            <tr>
+              <th>Invoice #</th>
+              <th>Date</th>
+              <th>Description</th>
+              <th>Amount</th>
+              <th>Paid</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="accountInvoicesTableBody"></tbody>
+        </table>
+
+        <!-- ACCOUNT NOTES & TASKS TABS -->
+        <div style="display:flex; gap:16px;">
+          <div style="flex:1;">
+            <h5 style="color:var(--pp-blue-dark); margin-bottom:6px;">Communication Notes & Alerts</h5>
+            <div id="accountNotesList" style="max-height:160px; overflow-y:auto; border:1px solid #e2e8f0; padding:8px; border-radius:4px; background:#fff;"></div>
+          </div>
+          <div style="flex:1;">
+            <h5 style="color:var(--pp-blue-dark); margin-bottom:6px;">Assigned Tasks</h5>
+            <div id="accountTasksList" style="max-height:160px; overflow-y:auto; border:1px solid #e2e8f0; padding:8px; border-radius:4px; background:#fff;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: BATCH ENTRY (BILLING -> ENTER PAYMENTS) -->
+      <section id="view-batch-entry" style="display:none;">
+        <div class="section-title">
+          <span>Billing ➔ Enter Payments (Payment Batching Desk)</span>
+          <button class="btn-secondary" onclick="switchView('batches')">View All Batches</button>
+        </div>
+
+        <!-- BATCH HEADER CARD -->
+        <div style="background:#e6f0fa; border:1px solid #bfdbfe; padding:14px; border-radius:4px; margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h4 style="color:var(--pp-blue-dark);">Active Batch Header</h4>
+            <div>
+              <span style="font-weight:700; color:#1e3a8a;">Batch ID: <span id="activeBatchId">None</span></span>
+              <span class="status-badge status-open" id="activeBatchStatus" style="margin-left:8px;">OPEN</span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Batch Date (Use Yesterday's Date for Lockbox/ACH):</label>
+              <input type="date" id="batchDateInput">
+            </div>
+            <div class="form-group">
+              <label>Payment Method:</label>
+              <select id="batchMethodInput">
+                <option value="LOCKBOX_CHECKS">Lockbox Checks</option>
+                <option value="ACH">ACH (Online Bank Transfer)</option>
+                <option value="CREDIT_CARD">Credit Card (Avid/Viewpost/Portal)</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex:0.5;">
+              <button class="btn-primary" onclick="createNewBatchFromHeader()" style="width:100%;">Create New Batch</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAYMENT DETAILS ENTRY FORM -->
+        <div id="paymentEntryBox" style="background:#f8fafc; border:1px solid #e2e8f0; padding:16px; border-radius:4px; margin-bottom:16px;">
+          <h4 style="color:var(--pp-blue-dark); margin-bottom:12px;">Add Payment Entry to Active Batch</h4>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Account Number:</label>
+              <input type="text" id="payAccountNumber" placeholder="e.g. 100200700" onchange="loadAccountInvoicesForPayment()">
+            </div>
+            <div class="form-group">
+              <label>Reference (Check # for Lockbox, 'ACH' in caps for ACH, masked for CC):</label>
+              <input type="text" id="payReference" placeholder="e.g. 5105 or ACH">
+            </div>
+            <div class="form-group">
+              <label>Total Payment / Check Amount ($):</label>
+              <input type="number" id="payAmount" step="0.01" placeholder="0.00" oninput="calculateCreditAllocation()">
+            </div>
+          </div>
+
+          <!-- INVOICE SELECTION TABLE FOR ALLOCATION -->
+          <div style="margin-top:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <label style="font-weight:700; color:#334155;">Allocate to Specific Invoices:</label>
+              <div style="display:flex; gap:8px;">
+                <button class="btn-secondary" style="font-size:11px;" onclick="triggerAutoApplySimulation()">⚡ Auto Apply (Sequential Top-Down)</button>
+                <button class="btn-secondary" style="font-size:11px;" onclick="clearInvoiceSelections()">Clear Selections</button>
+              </div>
+            </div>
+
+            <table class="pp-table">
+              <thead>
+                <tr>
+                  <th style="width:30px;">Select</th>
+                  <th>Invoice #</th>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Total Due</th>
+                  <th>Amount to Pay</th>
+                </tr>
+              </thead>
+              <tbody id="allocationInvoicesTableBody">
+                <tr><td colspan="6" style="text-align:center; color:#94a3b8;">Enter Account # above to load open invoices</td></tr>
+              </tbody>
+            </table>
+
+            <!-- SUMMARY BAR -->
+            <div style="background:#f1f5f9; padding:10px; border-radius:4px; display:flex; justify-content:space-between; font-weight:700;">
+              <div>Selected Invoices Sum: <span id="selectedInvoicesSum" style="color:var(--pp-blue);">$0.00</span></div>
+              <div>Excess / Open Credit Allocation: <span id="excessCreditDisplay" style="color:#15803d;">$0.00</span></div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px; text-align:right;">
+            <button class="btn-primary" style="padding:8px 18px; font-size:13px;" onclick="savePaymentToActiveBatch()">💾 Save Payment to Batch</button>
+          </div>
+        </div>
+
+        <!-- PAYMENTS ENTERED IN CURRENT BATCH -->
+        <h4 style="color:var(--pp-blue-dark); margin-bottom:8px;">Payments Recorded in This Batch</h4>
+        <table class="pp-table">
+          <thead>
+            <tr>
+              <th>Payment ID</th>
+              <th>Account</th>
+              <th>Reference</th>
+              <th>Amount</th>
+              <th>Applied Invoices</th>
+              <th>Open Credit</th>
+            </tr>
+          </thead>
+          <tbody id="currentBatchPaymentsBody">
+            <tr><td colspan="6" style="text-align:center; color:#94a3b8;">No payments in this batch yet</td></tr>
+          </tbody>
+        </table>
+
+        <div style="text-align:right;">
+          <button class="btn-primary" style="background:#15803d; padding:10px 20px; font-size:14px;" onclick="releaseActiveBatch()">✓ Release This Batch</button>
+        </div>
+      </section>
+
+      <!-- VIEW 4: BATCHES & RELEASE LIST -->
+      <section id="view-batches" style="display:none;">
+        <div class="section-title">
+          <span>Billing ➔ Batches & Release Register</span>
+          <button class="btn-primary" onclick="switchView('batch-entry')">+ Create New Batch</button>
+        </div>
+        <table class="pp-table">
+          <thead>
+            <tr>
+              <th>Batch ID</th>
+              <th>Date</th>
+              <th>Method</th>
+              <th>Total Amount</th>
+              <th>Payments Count</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="allBatchesTableBody"></tbody>
+        </table>
+      </section>
+
+      <!-- VIEW 5: DATA UPDATE TOOLS (AUTO APPLY CREDITS) -->
+      <section id="view-tools" style="display:none;">
+        <div class="section-title">
+          <span>Tools ➔ Data Update Tools ➔ Auto Apply Credits</span>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:20px; border-radius:4px; max-width:600px;">
+          <p style="margin-bottom:12px; font-size:13px;">This utility matches open customer credits against unpaid open invoices across accounts, automatically applying credits and clearing balances.</p>
+          <div class="form-group" style="margin-bottom:16px;">
+            <label>Branch Selection:</label>
+            <input type="text" value="(All Branches - Leave Blank)" disabled style="background:#e2e8f0;">
+          </div>
+          <button class="btn-primary" onclick="executeAutoApplyCredits()">Apply Credits Now</button>
+          <div id="autoApplyResult" style="margin-top:12px; font-weight:600;"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 6: RELEASE CREDIT CARD BILLING (AUTOPAY) -->
+      <section id="view-billing-autopay" style="display:none;">
+        <div class="section-title">
+          <span>Billing ➔ Release Credit Card Billing (Auto-Pay Run)</span>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:20px; border-radius:4px; max-width:600px;">
+          <p style="margin-bottom:12px; font-size:13px;">Process recurring credit card billing for accounts marked with Auto-Pay on file.</p>
+          <div style="background:#e0f2fe; border:1px solid #bae6fd; padding:10px; border-radius:4px; margin-bottom:14px; color:#0369a1;">
+            Today's Scheduled Run Date: <strong id="autoBillingDate"></strong>
+          </div>
+          <button class="btn-primary" onclick="executeAutoBillingRun()">Process Auto-Pay Run</button>
+          <div id="autoBillingResult" style="margin-top:12px; font-weight:600;"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 7: REPORTS / DECLINES -->
+      <section id="view-declines-report" style="display:none;">
+        <div class="section-title">
+          <span>Reports ➔ Credit Card / ACH Transaction Not Approved</span>
+        </div>
+        <p style="margin-bottom:12px;">Accounts with declined auto-payments requiring immediate operator review or secondary card authorization:</p>
+        <table class="pp-table">
+          <thead>
+            <tr>
+              <th>Account #</th>
+              <th>Customer Name</th>
+              <th>Primary Card</th>
+              <th>Reason</th>
+              <th>Backup Card on File</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>100200702</td>
+              <td>Dan Mayer</td>
+              <td>Visa *4921</td>
+              <td><span class="status-badge status-open">DECLINED (EXPIRED)</span></td>
+              <td>Mastercard *8814 (VALID)</td>
+              <td><button class="btn-primary" style="font-size:11px;" onclick="viewAccount('100200702')">Open Account</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL: LAB INSTRUCTIONS & BRIEFING -->
+  <div class="modal-overlay" id="modalInstructions" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalLabTitle">Lab Guide</h3>
+        <button class="modal-close" onclick="closeInstructionsModal()">&times;</button>
+      </div>
+      <div id="modalLabContent"></div>
+      <div style="text-align:right; margin-top:16px;">
+        <button class="btn-primary" onclick="closeInstructionsModal()">Got it, Start Lab</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REMITTANCE SLIP VIEWER -->
+  <div class="modal-overlay" id="modalRemittance" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Incoming Remittance Document (Bank / Check Scan)</h3>
+        <button class="modal-close" onclick="closeRemittanceModal()">&times;</button>
+      </div>
+      <div id="modalRemittanceBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: REA EVALUATION SCORECARD -->
+  <div class="modal-overlay" id="modalScorecard" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>REA Grading & Trainee Verification Scorecard</h3>
+        <button class="modal-close" onclick="closeScorecardModal()">&times;</button>
+      </div>
+      <div id="modalScorecardBody">Evaluating...</div>
+    </div>
+  </div>
+
+  <!-- MODAL: PAYMENT UNAPPLY & REAPPLY (LAB-05) -->
+  <div class="modal-overlay" id="modalUnapply" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Unapply & Reapply Misallocated Payment (PestPac Correction)</h3>
+        <button class="modal-close" onclick="closeUnapplyModal()">&times;</button>
+      </div>
+      <div style="padding:10px;">
+        <p style="margin-bottom:12px;">Payment of $95.81 was mistakenly applied to Invoice #1241. Select target invoice to reapply this payment:</p>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>Target Correct Invoice:</label>
+          <select id="reapplyTargetInvoice">
+            <option value="1229">Invoice #1229 ($79.48) - Wesley Realty Bed Bug Inspection</option>
+          </select>
+        </div>
+        <button class="btn-primary" onclick="executePaymentUnapply()">Execute Unapply & Reapply</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

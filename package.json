@@ -1,0 +1,19 @@
+{
+  "name": "pestpac-training-simulator",
+  "version": "1.0.0",
+  "description": "WorkWave PestPac AR Training Simulator & REA Verification Engine",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node -e 'console.log(\"Testing PESTPAC Simulator...\")'"
+  },
+  "keywords": [
+    "pestpac",
+    "workwave",
+    "training-simulator",
+    "accounts-receivable",
+    "rea"
+  ],
+  "author": "Antigravity & Training Expert",
+  "license": "MIT"
+}

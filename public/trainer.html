@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>PestPac Trainer Supervision & REA Analytics Console</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { background: #0f172a; color: #f8fafc; }
+    .trainer-header { background: #1e293b; border-bottom: 2px solid #334155; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .trainer-header h1 { font-size: 18px; color: #38bdf8; display: flex; align-items: center; gap: 8px; }
+    .stat-card { background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 16px; flex: 1; }
+    .stat-number { font-size: 26px; font-weight: 800; color: #38bdf8; margin-top: 4px; }
+    .log-box { background: #020617; border: 1px solid #1e293b; border-radius: 4px; padding: 12px; font-family: monospace; font-size: 11px; max-height: 380px; overflow-y: auto; color: #94a3b8; }
+    .log-entry { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid #1e293b; }
+    .log-badge { padding: 2px 5px; border-radius: 3px; font-weight: 700; font-size: 10px; margin-right: 6px; }
+    .log-blue { background: #0284c7; color: white; }
+    .log-green { background: #16a34a; color: white; }
+    .log-amber { background: #d97706; color: white; }
+  </style>
+</head>
+<body>
+
+  <header class="trainer-header">
+    <div>
+      <h1><span>🛡️</span> PestPac Training Supervision & REA Grader Console</h1>
+      <small style="color: #94a3b8;">Real-Time Backend Observation, Competency Scoring & Mistake Audit</small>
+    </div>
+    <div style="display: flex; gap: 10px;">
+      <a href="index.html" target="_blank" style="color: #38bdf8; text-decoration: none; padding: 6px 12px; background: #334155; border-radius: 4px; font-weight: 600;">Launch Trainee Simulator ↗</a>
+      <button class="btn-primary" onclick="refreshDashboard()" style="background: #0284c7;">↻ Refresh State</button>
+    </div>
+  </header>
+
+  <div style="padding: 24px; max-width: 1400px; margin: 0 auto; width: 100%;">
+
+    <!-- STATS OVERVIEW CARDS -->
+    <div style="display: flex; gap: 16px; margin-bottom: 24px;">
+      <div class="stat-card">
+        <span style="font-size: 12px; color: #94a3b8; font-weight: 600;">ACTIVE TRAINEE DESK</span>
+        <div class="stat-number" id="traineeName">Trainee Operator</div>
+        <small style="color: #10b981;">● Online / Active Session</small>
+      </div>
+      <div class="stat-card">
+        <span style="font-size: 12px; color: #94a3b8; font-weight: 600;">DAILY RECONCILIATION</span>
+        <div class="stat-number" id="statReconciliation">$0.00 / $3,583.32</div>
+        <small style="color: #94a3b8;" id="statBatchesCount">0 Batches Entered</small>
+      </div>
+      <div class="stat-card">
+        <span style="font-size: 12px; color: #94a3b8; font-weight: 600;">TOTAL ACTIONS LOGGED</span>
+        <div class="stat-number" id="statActionCount">0</div>
+        <small style="color: #38bdf8;">Evidence Trail Recorded</small>
+      </div>
+      <div class="stat-card">
+        <span style="font-size: 12px; color: #94a3b8; font-weight: 600;">LAB-01 REA SCORE</span>
+        <div class="stat-number" id="statLabScore">--%</div>
+        <small id="statLabPassStatus" style="color: #94a3b8;">Pending evaluation</small>
+      </div>
+    </div>
+
+    <!-- MAIN TWO-COLUMN LAYOUT -->
+    <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px;">
+
+      <!-- LEFT: COMPETENCY MATRIX & LAB EVALUATOR -->
+      <div>
+        <div style="background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 18px; margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="color: #38bdf8; font-size: 15px;">On-Demand REA Lab Grader</h3>
+            <div style="display: flex; gap: 8px;">
+              <select id="trainerLabSelect" style="background: #0f172a; color: white; border: 1px solid #334155; padding: 4px 8px; border-radius: 4px; font-size: 12px;">
+                <option value="LAB-01">LAB-01: Lockbox Multi-Invoice & Overpayment</option>
+                <option value="LAB-02">LAB-02: ACH & Avid Virtual Credit Card</option>
+                <option value="LAB-03">LAB-03: Daily Closing Order of Operations</option>
+                <option value="LAB-04">LAB-04: Card Decline & Field HH Alert</option>
+                <option value="LAB-05">LAB-05: Payment Correction / Unapply</option>
+              </select>
+              <button class="btn-primary" onclick="runTrainerEvaluation()" style="background: #10b981;">Run Verification</button>
+            </div>
+          </div>
+
+          <div id="evaluationDisplayBox" style="background: #0f172a; border: 1px solid #334155; border-radius: 4px; padding: 14px;">
+            <div style="text-align: center; color: #64748b; padding: 20px;">Select a lab and click 'Run Verification' to test the trainee's work.</div>
+          </div>
+        </div>
+
+        <!-- MISTAKE DETECTOR AUDIT TABLE -->
+        <div style="background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 18px;">
+          <h3 style="color: #f87171; font-size: 15px; margin-bottom: 10px;">⚠️ Automated Pitfall & Risk Detection</h3>
+          <p style="font-size: 12px; color: #94a3b8; margin-bottom: 12px;">REA monitors the trainee's database state for common errors learned from the shadowing sessions:</p>
+          <div id="pitfallWarningsContainer">
+            <div style="color: #64748b; font-size: 12px;">No active pitfalls detected.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: LIVE TRAINEE ACTION STREAM (REA EVIDENCE LEDGER) -->
+      <div>
+        <div style="background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 18px; margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="color: #38bdf8; font-size: 15px;">Live Trainee Action Stream</h3>
+            <button class="btn-secondary" onclick="refreshDashboard()" style="padding: 2px 8px; font-size: 11px;">Clear View</button>
+          </div>
+          <div class="log-box" id="actionLogContainer">Loading action stream...</div>
+        </div>
+
+        <!-- LIVE BATCH REGISTER AUDIT -->
+        <div style="background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 18px;">
+          <h3 style="color: #38bdf8; font-size: 15px; margin-bottom: 10px;">Current Batches in State</h3>
+          <table class="pp-table" style="color: white;">
+            <thead>
+              <tr style="background: #0f172a;">
+                <th style="color: #94a3b8;">Batch ID</th>
+                <th style="color: #94a3b8;">Method</th>
+                <th style="color: #94a3b8;">Total</th>
+                <th style="color: #94a3b8;">Count</th>
+                <th style="color: #94a3b8;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="trainerBatchesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    let state = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      refreshDashboard();
+      setInterval(refreshDashboard, 4000); // Poll state every 4s
+    });
+
+    async function refreshDashboard() {
+      try {
+        const res = await fetch('/api/state');
+        state = await res.json();
+        renderTrainerStats();
+        renderActionLog();
+        renderTrainerBatches();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderTrainerStats() {
+      if (!state) return;
+      document.getElementById('traineeName').innerText = state.system.operatorName;
+      document.getElementById('statActionCount').innerText = state.actionLog.length;
+
+      const totalBatchesEntered = state.batches.reduce((sum, b) => sum + b.totalAmount, 0);
+      document.getElementById('statReconciliation').innerText = `$${totalBatchesEntered.toFixed(2)} / $3,583.32`;
+      document.getElementById('statBatchesCount').innerText = `${state.batches.length} Batches (${state.batches.filter(b => b.status === 'RELEASED').length} Released)`;
+    }
+
+    function renderActionLog() {
+      if (!state || !state.actionLog) return;
+      const container = document.getElementById('actionLogContainer');
+      if (state.actionLog.length === 0) {
+        container.innerHTML = '<div style="color:#64748b;">No actions recorded yet. Have the trainee perform actions in the simulator.</div>';
+        return;
+      }
+
+      container.innerHTML = state.actionLog.slice().reverse().map(entry => {
+        let badgeColor = 'log-blue';
+        if (entry.actionType.includes('RELEASED') || entry.actionType.includes('AUTO')) badgeColor = 'log-green';
+        if (entry.actionType.includes('RESET') || entry.actionType.includes('UNAPPLY')) badgeColor = 'log-amber';
+
+        const time = new Date(entry.timestamp).toLocaleTimeString();
+        return `
+          <div class="log-entry">
+            <span style="color:#64748b;">${time}</span>
+            <span class="log-badge ${badgeColor}">${entry.actionType}</span>
+            <span style="color:#cbd5e1;">${JSON.stringify(entry.details)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTrainerBatches() {
+      if (!state) return;
+      const tbody = document.getElementById('trainerBatchesTableBody');
+      if (state.batches.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b;">No batches created yet</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = state.batches.map(b => `
+        <tr>
+          <td><strong>${b.id}</strong></td>
+          <td>${b.method}</td>
+          <td style="color:#38bdf8; font-weight:700;">$${b.totalAmount.toFixed(2)}</td>
+          <td>${b.payments.length}</td>
+          <td>
+            <span class="status-badge ${b.status === 'RELEASED' ? 'status-paid' : 'status-open'}">${b.status}</span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function runTrainerEvaluation() {
+      const labId = document.getElementById('trainerLabSelect').value;
+      const res = await fetch('/api/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ labId })
+      });
+      const data = await res.json();
+
+      document.getElementById('statLabScore').innerText = `${data.score}%`;
+      document.getElementById('statLabScore').style.color = data.passed ? '#10b981' : '#f87171';
+      document.getElementById('statLabPassStatus').innerText = data.passed ? 'PASSED (Mastery)' : 'NEEDS CORRECTION';
+      document.getElementById('statLabPassStatus').style.color = data.passed ? '#10b981' : '#f87171';
+
+      // Update pitfall warnings
+      const pitfallBox = document.getElementById('pitfallWarningsContainer');
+      if (data.pitfalls && data.pitfalls.length > 0) {
+        pitfallBox.innerHTML = data.pitfalls.map(p => `
+          <div style="background:#450a0a; border:1px solid #b91c1c; padding:8px 12px; border-radius:4px; margin-bottom:8px; color:#fca5a5; font-size:12px;">
+            ⚠️ ${p}
+          </div>
+        `).join('');
+      } else {
+        pitfallBox.innerHTML = '<div style="color:#10b981; font-size:12px;">✓ Zero high-risk errors detected in current state!</div>';
+      }
+
+      // Render evaluation box
+      document.getElementById('evaluationDisplayBox').innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:8px; margin-bottom:10px;">
+          <div>
+            <strong style="color:white; font-size:14px;">${data.labId}: ${data.labTitle}</strong><br>
+            <small style="color:#94a3b8;">Evaluated at ${new Date(data.timestamp).toLocaleTimeString()}</small>
+          </div>
+          <div style="font-size:22px; font-weight:800; color:${data.passed ? '#10b981' : '#f87171'};">
+            ${data.score}% ${data.passed ? '✓ PASS' : '✗ FAIL'}
+          </div>
+        </div>
+        <table class="pp-table" style="color:white;">
+          <thead>
+            <tr style="background:#020617;">
+              <th style="color:#94a3b8;">Status</th>
+              <th style="color:#94a3b8;">Objective / Requirement</th>
+              <th style="color:#94a3b8;">Backend Evidence Observation</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.checkResults.map(c => `
+              <tr>
+                <td><span class="status-badge ${c.pass ? 'status-paid' : 'status-open'}">${c.pass ? 'PASS' : 'FAIL'}</span></td>
+                <td><strong>${c.description}</strong></td>
+                <td style="color:${c.pass ? '#10b981' : '#fca5a5'};">${c.message}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  </script>
+</body>
+</html>
